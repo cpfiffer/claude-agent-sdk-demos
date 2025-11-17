@@ -26,15 +26,52 @@ Then ask: "Research quantum computing developments in 2025"
 
 ## Example Queries
 
+**Basic Research:**
 - "Research quantum computing developments"
 - "What are current trends in renewable energy?"
 - "Research the Detroit Lions 2025 season"
+
+**With Memory Enabled:**
+- "What have I researched before?"
+- "Update my quantum computing research with the latest news"
+- "Compare this to the renewable energy research we did last week"
 
 ## Agents
 
 **Lead Agent** - Coordinates everything, only uses `Task` tool
 **Researcher Agents** - Use `WebSearch` and `Write` to gather information
 **Report-Writer Agent** - Uses `Read`, `Glob`, `Write` to synthesize findings
+
+## 💾 Persistent Memory (Optional)
+
+The research agent now supports **persistent memory** across sessions using the [Agentic Learning SDK](https://github.com/letta-ai/agentic-learning-sdk). When enabled, the agent remembers:
+
+- Past research topics and findings
+- Previous conversation context
+- Patterns in your research requests
+
+### Memory Features
+
+**Cross-Session Context:**
+```
+Session 1: "Research quantum computing in 2025"
+Session 2 (days later): "Update my quantum computing research with latest developments"
+→ Agent remembers the previous research context
+```
+
+**Automatic Memory Search:**
+When you start a new research task, the agent automatically searches past sessions for related research and can reference previous findings.
+
+### Setup
+
+1. Get a Letta API key from [letta.com](https://www.letta.com/)
+2. Set the environment variable:
+   ```bash
+   export LETTA_API_KEY="your-letta-key"
+   ```
+3. Memory features activate automatically when the key is detected
+
+**Note:** The agent works perfectly fine without memory - it's an optional enhancement!
 
 ## Subagent Tracking with Hooks
 

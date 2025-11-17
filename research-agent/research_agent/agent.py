@@ -10,6 +10,13 @@ from research_agent.utils.subagent_tracker import SubagentTracker
 from research_agent.utils.transcript import setup_session, TranscriptWriter
 from research_agent.utils.message_handler import process_assistant_message
 
+# Optional: Import Agentic Learning SDK for persistent memory
+try:
+    from agentic_learning import learning, AgenticLearning
+    MEMORY_AVAILABLE = True
+except ImportError:
+    MEMORY_AVAILABLE = False
+
 # Load environment variables
 load_dotenv()
 
@@ -102,39 +109,80 @@ async def chat():
         model="haiku"
     )
 
+    # Initialize memory if available
+    learning_client = None
+    if MEMORY_AVAILABLE:
+        try:
+            learning_client = AgenticLearning()
+            print("\n✨ Memory enabled - Agent will remember past research across sessions")
+        except Exception as e:
+            print(f"\n⚠️  Memory unavailable: {e}")
+            print("Continuing without memory...")
+            learning_client = None
+    
     print("\n=== Research Agent ===")
     print("Ask me to research any topic, gather information, or analyze documents.")
     print("I can delegate complex tasks to specialized researcher and report-writer agents.")
     print(f"\nRegistered subagents: {', '.join(agents.keys())}")
     print(f"Session logs: {session_dir}")
+    if learning_client:
+        print("\n💡 Memory features:")
+        print("  - Remembers past research topics and findings")
+        print("  - Can reference previous sessions")
+        print("  - Try: 'What have I researched before?' or 'Update my [topic] research'")
     print("Type 'exit' or 'quit' to end.\n")
 
     try:
-        async with ClaudeSDKClient(options=options) as client:
-            while True:
-                # Get input
-                try:
-                    user_input = input("\nYou: ").strip()
-                except (EOFError, KeyboardInterrupt):
-                    break
+        # Use learning context if memory is available
+        learning_context = learning(agent="research-lead", client=learning_client) if learning_client else None
+        
+        if learning_context:
+            await learning_context.__aenter__()
+        
+        try:
+            async with ClaudeSDKClient(options=options) as client:
+                while True:
+                    # Get input
+                    try:
+                        user_input = input("\nYou: ").strip()
+                    except (EOFError, KeyboardInterrupt):
+                        break
 
-                if not user_input or user_input.lower() in ["exit", "quit", "q"]:
-                    break
+                    if not user_input or user_input.lower() in ["exit", "quit", "q"]:
+                        break
 
-                # Write user input to transcript (file only, not console)
-                transcript.write_to_file(f"\nYou: {user_input}\n")
+                    # Optional: Search past research before starting
+                    if learning_client and user_input and not user_input.startswith(('exit', 'quit')):
+                        try:
+                            past_research = learning_client.memory.search(
+                                agent="research-lead",
+                                query=user_input,
+                                limit=3
+                            )
+                            if past_research:
+                                transcript.write(f"\n📚 Found {len(past_research)} related past research sessions\n")
+                                print(f"\n📚 Found {len(past_research)} related past research in memory")
+                        except Exception as e:
+                            # Silently continue if memory search fails
+                            pass
 
-                # Send to agent
-                await client.query(prompt=user_input)
+                    # Write user input to transcript (file only, not console)
+                    transcript.write_to_file(f"\nYou: {user_input}\n")
 
-                transcript.write("\nAgent: ", end="")
+                    # Send to agent
+                    await client.query(prompt=user_input)
 
-                # Stream and process response
-                async for msg in client.receive_response():
-                    if type(msg).__name__ == 'AssistantMessage':
-                        process_assistant_message(msg, tracker, transcript)
+                    transcript.write("\nAgent: ", end="")
 
-                transcript.write("\n")
+                    # Stream and process response
+                    async for msg in client.receive_response():
+                        if type(msg).__name__ == 'AssistantMessage':
+                            process_assistant_message(msg, tracker, transcript)
+
+                    transcript.write("\n")
+        finally:
+            if learning_context:
+                await learning_context.__aexit__(None, None, None)
     finally:
         transcript.write("\n\nGoodbye!\n")
         transcript.close()
